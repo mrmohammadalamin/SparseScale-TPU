@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SparseScale-TPU — Interactive Animated Architecture Diagram</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --card: #0f172a;
+      --card2: #16223b;
+      --border: #243554;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --blue: #38bdf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --purple: #a78bfa;
+      --rose: #fb7185;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: radial-gradient(circle at 30% 10%, #132243 0%, #070b14 60%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 24px 48px;
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      max-width: 1320px;
+      margin: 0 auto 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar h1 { font-size: 20px; font-weight: 800; }
+    .topbar p { font-size: 13px; color: var(--muted); margin-top: 3px; }
+    .nav-group { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn, a.btn {
+      background: var(--card2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 13px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.2s;
+    }
+    .btn:hover { border-color: var(--blue); transform: translateY(-1px); }
+    .btn.active {
+      background: linear-gradient(135deg, #0284c7, #6366f1);
+      border-color: transparent;
+      color: #fff;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+    }
+
+    .container { max-width: 1320px; margin: 0 auto; }
+
+    .mode-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+    }
+    .mode-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 900px) { .kpi-strip { grid-template-columns: repeat(2, 1fr); } }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .kpi .k-val { font-size: 20px; font-weight: 800; color: var(--blue); }
+    .kpi .k-lbl { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+    .diagram-grid {
+      display: grid;
+      grid-template-columns: 1fr 330px;
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+    @media (max-width: 1050px) { .diagram-grid { grid-template-columns: 1fr; } }
+
+    .svg-card {
+      background: rgba(12, 19, 36, 0.95);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      overflow-x: auto;
+    }
+    svg.arch { width: 100%; height: auto; min-width: 780px; display: block; }
+    .box {
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+    .box rect { transition: all 0.25s ease; }
+    .box:hover rect { filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.55)); }
+    .box.selected rect { stroke-width: 2.8 !important; filter: drop-shadow(0 0 16px rgba(56, 189, 248, 0.8)); }
+
+    .wire {
+      fill: none;
+      stroke-width: 2.2;
+      stroke-dasharray: 6 6;
+      animation: dashFlow 1.2s linear infinite;
+    }
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -24; }
+    }
+
+    .detail-panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .badge {
+      display: inline-block;
+      width: fit-content;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--blue);
+      color: #06101f;
+    }
+    .detail-panel h2 { font-size: 17px; }
+    .detail-panel p { font-size: 13px; color: #cbd5e1; line-height: 1.55; }
+    .detail-panel ul { list-style: none; }
+    .detail-panel li {
+      font-size: 12.5px; color: #cbd5e1;
+      padding: 4px 0 4px 15px; position: relative; line-height: 1.45;
+    }
+    .detail-panel li::before { content: "▸"; position: absolute; left: 0; color: var(--green); }
+    .detail-panel code {
+      background: #060a13; border: 1px solid var(--border);
+      padding: 8px 10px; border-radius: 8px;
+      font-family: Consolas, monospace; font-size: 11px; color: #7dd3fc;
+      display: block; white-space: pre-wrap;
+    }
+
+    /* Multi-Chip Sharding Visualizer */
+    .sharding-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 20px;
+    }
+    .sharding-head {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 14px;
+    }
+    .sharding-head h3 { font-size: 16px; }
+    .sharding-head span { font-size: 12.5px; color: var(--muted); }
+    .chips-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 760px) { .chips-grid { grid-template-columns: repeat(2, 1fr); } }
+    .chip-box {
+      background: var(--card2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .chip-box .c-title { font-size: 12.5px; font-weight: 700; display: flex; justify-content: space-between; }
+    .bar-track {
+      height: 16px; background: #070d1c; border-radius: 999px;
+      overflow: hidden; margin: 10px 0 6px; border: 1px solid #1e2d4a;
+    }
+    .bar-fill {
+      height: 100%; border-radius: 999px;
+      transition: width 0.55s cubic-bezier(.22,1,.36,1), background 0.35s;
+    }
+    .chip-meta { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div>
+      <h1>SparseScale-TPU — Animated Google Cloud TPU v6e Architecture</h1>
+      <p>Click any hardware or software block to inspect implementation details · Switch execution modes to replay live TPU v6e-1 telemetry</p>
+    </div>
+    <div class="nav-group">
+      <a class="btn" href="interactive_mindmap.html">← Interactive Mindmap</a>
+      <a class="btn" href="index.html">Docs Portal</a>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="mode-bar">
+      <span style="font-size:12.5px;color:#94a3b8;font-weight:600;">LIVE TPU v6e-1 MODE REPLAY (batch_size=4096, BF16):</span>
+      <div class="mode-pills" id="modePills">
+        <button class="btn" data-mode="debug">1. Debug (EBC)</button>
+        <button class="btn" data-mode="eager">2. Strict Eager (EBC)</button>
+        <button class="btn" data-mode="defer">3. DeferAndFuse (EBC)</button>
+        <button class="btn active" data-mode="static_tpu">4. Static TPU (Peak)</button>
+        <button class="btn" data-mode="tpu_gather">5. tpu_gather + Compile</button>
+      </div>
+    </div>
+
+    <div class="kpi-strip">
+      <div class="kpi"><div class="k-val" id="kpiThroughput">134,780/s</div><div class="k-lbl">Measured Throughput</div></div>
+      <div class="kpi"><div class="k-val" id="kpiLatency" style="color:#34d399;">30.22 ms</div><div class="k-lbl">Median Step Latency</div></div>
+      <div class="kpi"><div class="k-val" id="kpiSpeedup" style="color:#fbbf24;">3.23×</div><div class="k-lbl">Speedup vs. Debug</div></div>
+      <div class="kpi"><div class="k-val" id="kpiStall" style="color:#a78bfa;">0.4%</div><div class="k-lbl">Host Input Stall</div></div>
+      <div class="kpi"><div class="k-val" id="kpiCache" style="color:#22d3ee;">98.7%</div><div class="k-lbl">XLA Compile Cache Hit</div></div>
+    </div>
+
+    <div class="diagram-grid">
+      <div class="svg-card">
+        <svg class="arch" viewBox="0 0 920 500" id="archSvg">
+          <!-- Outer GCP Box -->
+          <rect x="10" y="10" width="900" height="480" rx="16" fill="#091124" stroke="#243554" stroke-width="1.5" />
+          <text x="28" y="34" fill="#94a3b8" font-size="11.5" font-weight="700">GOOGLE CLOUD PLATFORM · SINGLE REGION (e.g., europe-west4 / us-east5)</text>
+
+          <!-- GCS -->
+          <g class="box" data-id="gcs">
+            <rect x="30" y="58" width="165" height="125" rx="12" fill="#10203d" stroke="#38bdf8" stroke-width="1.8" />
+            <text x="112" y="84" text-anchor="middle" fill="#38bdf8" font-size="11" font-weight="800">CLOUD STORAGE</text>
+            <text x="112" y="106" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">Regional GCS Bucket</text>
+            <text x="112" y="126" text-anchor="middle" fill="#94a3b8" font-size="10.5">Criteo Parquet Shards</text>
+            <text x="112" y="143" text-anchor="middle" fill="#94a3b8" font-size="10.5">Code Bundle &amp; Checkpoints</text>
+            <text x="112" y="160" text-anchor="middle" fill="#34d399" font-size="10">Zero Cross-Region Egress</text>
+          </g>
+
+          <!-- Host CPU / Prefetch -->
+          <g class="box" data-id="host">
+            <rect x="235" y="58" width="205" height="125" rx="12" fill="#131c38" stroke="#818cf8" stroke-width="1.8" />
+            <text x="337" y="84" text-anchor="middle" fill="#818cf8" font-size="11" font-weight="800">TPU VM HOST CPU (tcmalloc)</text>
+            <text x="337" y="106" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">Async Prefetch Pipeline</text>
+            <text x="337" y="126" text-anchor="middle" fill="#94a3b8" font-size="10.5">Zipfian / Parquet Batcher</text>
+            <text x="337" y="143" text-anchor="middle" fill="#94a3b8" font-size="10.5">Static-Shape KJT Packing</text>
+            <text x="337" y="160" text-anchor="middle" fill="#34d399" font-size="10">0.4% Input Stall Measured</text>
+          </g>
+
+          <!-- TorchTPU Runtime -->
+          <g class="box" data-id="runtime">
+            <rect x="480" y="58" width="195" height="125" rx="12" fill="#10253b" stroke="#22d3ee" stroke-width="1.8" />
+            <text x="577" y="84" text-anchor="middle" fill="#22d3ee" font-size="11" font-weight="800">TORCHTPU 0.3.0</text>
+            <text x="577" y="106" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">Native PyTorch Backend</text>
+            <text x="577" y="126" text-anchor="middle" fill="#94a3b8" font-size="10.5">torch.device("tpu") / PJRT</text>
+            <text x="577" y="143" text-anchor="middle" fill="#94a3b8" font-size="10.5">EagerMode / OpenXLA Cache</text>
+            <text x="577" y="160" text-anchor="middle" fill="#fbbf24" font-size="10">99.0% Cache Hit Rate</text>
+          </g>
+
+          <!-- XProf -->
+          <g class="box" data-id="xprof">
+            <rect x="715" y="58" width="175" height="125" rx="12" fill="#241634" stroke="#fb7185" stroke-width="1.8" />
+            <text x="802" y="84" text-anchor="middle" fill="#fb7185" font-size="11" font-weight="800">OBSERVABILITY</text>
+            <text x="802" y="106" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">XProf + PyTorch Prof</text>
+            <text x="802" y="126" text-anchor="middle" fill="#94a3b8" font-size="10.5">TPU XPlane (.xplane.pb)</text>
+            <text x="802" y="143" text-anchor="middle" fill="#94a3b8" font-size="10.5">Utilization &amp; Roofline</text>
+            <text x="802" y="160" text-anchor="middle" fill="#34d399" font-size="10">3–4 XSpace Planes</text>
+          </g>
+
+          <!-- TPU v6e Chip Container -->
+          <rect x="30" y="218" width="860" height="252" rx="14" fill="#0b162d" stroke="#34d399" stroke-width="2" />
+          <text x="48" y="242" fill="#34d399" font-size="12" font-weight="800">GOOGLE CLOUD TPU v6e (TRILLIUM) SILICON · 918 TFLOPs BF16 · 32 GB HBM @ 1.64 TB/s · 800 GB/s ICI</text>
+
+          <!-- SparseCore -->
+          <g class="box" data-id="sparsecore">
+            <rect x="52" y="262" width="250" height="118" rx="12" fill="#102b2a" stroke="#34d399" stroke-width="2" />
+            <text x="177" y="286" text-anchor="middle" fill="#34d399" font-size="11" font-weight="800">2× TPU SPARSECORE (16 TILES EACH)</text>
+            <text x="177" y="308" text-anchor="middle" fill="#f8fafc" font-size="13.5" font-weight="700">Sparse Embedding Tables</text>
+            <text x="177" y="328" text-anchor="middle" fill="#cbd5e1" font-size="10.5">26 Categorical Tables (Zipfian)</text>
+            <text x="177" y="346" text-anchor="middle" fill="#cbd5e1" font-size="10.5">TorchRec EBC / SparseCore / tpu_gather</text>
+            <text x="177" y="364" text-anchor="middle" fill="#fbbf24" font-size="10">Fused AdaGrad / SGD Updates</text>
+          </g>
+
+          <!-- TensorCore -->
+          <g class="box" data-id="tensorcore">
+            <rect x="342" y="262" width="320" height="118" rx="12" fill="#1c193c" stroke="#a78bfa" stroke-width="2" />
+            <text x="502" y="286" text-anchor="middle" fill="#a78bfa" font-size="11" font-weight="800">TPU TENSORCORE (2× 256×256 MXUs · BF16)</text>
+            <text x="502" y="308" text-anchor="middle" fill="#f8fafc" font-size="13.5" font-weight="700">Bottom MLP → Interaction → Top MLP</text>
+            <text x="502" y="328" text-anchor="middle" fill="#cbd5e1" font-size="10.5">13 Dense Features → Bottom MLP [512, 256, D]</text>
+            <text x="502" y="346" text-anchor="middle" fill="#cbd5e1" font-size="10.5">Dot-Product or Low-Rank DCNv2 CrossNet</text>
+            <text x="502" y="364" text-anchor="middle" fill="#34d399" font-size="10">FP32 BCEWithLogitsLoss + AdamW</text>
+          </g>
+
+          <!-- ICI Interconnect -->
+          <g class="box" data-id="ici">
+            <rect x="698" y="262" width="172" height="118" rx="12" fill="#2c1d12" stroke="#fb923c" stroke-width="2" />
+            <text x="784" y="286" text-anchor="middle" fill="#fb923c" font-size="11" font-weight="800">MULTI-CHIP ICI</text>
+            <text x="784" y="308" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">800 GB/s 2D Torus</text>
+            <text x="784" y="328" text-anchor="middle" fill="#cbd5e1" font-size="10.5">All-to-All Embeddings</text>
+            <text x="784" y="346" text-anchor="middle" fill="#cbd5e1" font-size="10.5">All-Reduce Dense Grads</text>
+            <text x="784" y="364" text-anchor="middle" fill="#fbbf24" font-size="10">v6e-4 / v6e-8 Sharding</text>
+          </g>
+
+          <!-- HBM Bar -->
+          <g class="box" data-id="hbm">
+            <rect x="52" y="400" width="818" height="54" rx="10" fill="#0d2238" stroke="#38bdf8" stroke-width="1.8" />
+            <text x="461" y="423" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="800">HIGH-BANDWIDTH MEMORY (HBM) · 32 GB (31.25 GiB Usable) @ 1,638 GB/s</text>
+            <text x="461" y="442" text-anchor="middle" fill="#94a3b8" font-size="10.5">Sharded Embedding Weights + AdaGrad States + BF16 Activations + OpenXLA Buffers</text>
+          </g>
+
+          <!-- Animated Data Flow Wires -->
+          <path id="w1" class="wire" d="M 195 120 L 235 120" stroke="#38bdf8" />
+          <path id="w2" class="wire" d="M 440 120 L 480 120" stroke="#818cf8" />
+          <path id="w3" class="wire" d="M 337 183 L 177 262" stroke="#34d399" />
+          <path id="w4" class="wire" d="M 577 183 L 502 262" stroke="#a78bfa" />
+          <path id="w5" class="wire" d="M 302 321 L 342 321" stroke="#fbbf24" />
+          <path id="w6" class="wire" d="M 662 321 L 698 321" stroke="#fb923c" />
+          <path id="w7" class="wire" d="M 177 380 L 177 400" stroke="#38bdf8" />
+          <path id="w8" class="wire" d="M 502 380 L 502 400" stroke="#38bdf8" />
+          <path id="w9" class="wire" d="M 675 120 L 715 120" stroke="#fb7185" />
+          <path id="w10" class="wire" d="M 784 262 L 802 183" stroke="#fb7185" />
+
+          <!-- Moving Energy Pulses -->
+          <circle r="4" fill="#38bdf8"><animateMotion dur="1.4s" repeatCount="indefinite"><mpath href="#w1"/></animateMotion></circle>
+          <circle r="4" fill="#818cf8"><animateMotion dur="1.4s" repeatCount="indefinite"><mpath href="#w2"/></animateMotion></circle>
+          <circle r="4.5" fill="#34d399"><animateMotion dur="1.6s" repeatCount="indefinite"><mpath href="#w3"/></animateMotion></circle>
+          <circle r="4.5" fill="#a78bfa"><animateMotion dur="1.6s" repeatCount="indefinite"><mpath href="#w4"/></animateMotion></circle>
+          <circle r="4.5" fill="#fbbf24"><animateMotion dur="1.1s" repeatCount="indefinite"><mpath href="#w5"/></animateMotion></circle>
+          <circle r="4" fill="#fb923c"><animateMotion dur="1.5s" repeatCount="indefinite"><mpath href="#w6"/></animateMotion></circle>
+          <circle r="3.5" fill="#fb7185"><animateMotion dur="1.8s" repeatCount="indefinite"><mpath href="#w10"/></animateMotion></circle>
+        </svg>
+      </div>
+
+      <aside class="detail-panel" id="detailPanel">
+        <span class="badge" id="dpBadge">TPU v6e SILICON</span>
+        <h2 id="dpTitle">Click Any Block to Inspect</h2>
+        <p id="dpDesc">Explore how SparseScale-TPU decouples memory-bound sparse embedding operations from compute-bound dense MLPs across Google Cloud TPU v6e hardware.</p>
+        <ul id="dpList"></ul>
+        <code id="dpCode"></code>
+      </aside>
+    </div>
+
+    <!-- Interactive Multi-Chip Sharding Visualizer -->
+    <div class="sharding-card">
+      <div class="sharding-head">
+        <div>
+          <h3>Interactive TPU v6e-4 Multi-Chip HBM Sharding Planner (28.45 GB Embedding Footprint · 4× 31.25 GiB HBM)</h3>
+          <span id="shardSummary">Table-Row-Wise achieves 1.000× balance (7.11 GB max/chip) vs. Table-Wise 1.341× imbalance (9.54 GB max/chip).</span>
+        </div>
+        <div class="mode-pills" id="shardPills">
+          <button class="btn" data-strat="table_wise">Table-Wise (1.341×)</button>
+          <button class="btn" data-strat="row_wise">Row-Wise (1.000×)</button>
+          <button class="btn active" data-strat="table_row_wise">Table-Row-Wise (1.000×)</button>
+        </div>
+      </div>
+      <div class="chips-grid" id="chipsGrid"></div>
+    </div>
+  </div>
+
+  <script>
+    const MODES = {
+      debug: {
+        throughput: "41,736/s", latency: "85.34 ms", speedup: "1.00×", stall: "0.3%", cache: "99.0%", animSpeed: "2.4s"
+      },
+      eager: {
+        throughput: "70,896/s", latency: "27.47 ms", speedup: "1.70×", stall: "0.4%", cache: "99.0%", animSpeed: "1.5s"
+      },
+      defer: {
+        throughput: "78,241/s", latency: "27.18 ms", speedup: "1.87×", stall: "0.4%", cache: "99.0%", animSpeed: "1.2s"
+      },
+      static_tpu: {
+        throughput: "136,961/s", latency: "29.71 ms", speedup: "3.28×", stall: "0.4%", cache: "98.7%", animSpeed: "0.75s"
+      },
+      tpu_gather: {
+        throughput: "Full-Graph XLA", latency: "Fused Bwd", speedup: "Zero e0102", stall: "<0.5%", cache: "Persistent", animSpeed: "0.6s"
+      }
+    };
+
+    const BLOCKS = {
+      gcs: {
+        badge: "GOOGLE CLOUD STORAGE",
+        title: "Co-Located Regional GCS Bucket",
+        desc: "Stores pre-collated Criteo Parquet shards, source bundles, autonomous startup scripts, checkpoints, and XProf traces in the same region as the TPU VM to eliminate egress charges and network jitter.",
+        bullets: [
+          "Bucket: gs://sparsescale-tpu-data-<YOUR_GCP_PROJECT_ID>",
+          "Private Google Access backbone transfer",
+          "Supports zero-SSH autonomous TPU startup jobs with live log sync"
+        ],
+        code: "src/sparsescale/data/criteo_prep.py\ninfra/run_tpu_benchmark_job.sh"
+      },
+      host: {
+        badge: "HOST CPU PIPELINE",
+        title: "Async Prefetch & Static KJT",
+        desc: "Prevents TPU starvation by pre-generating/decoding batches on background threads with double-buffered Host->TPU staging and preloaded libtcmalloc to avoid glibc allocator contention.",
+        bullets: [
+          "Measured only 0.4% host input stall (0.12 ms avg wait) at batch=4096",
+          "Static-shape lengths prevent OpenXLA graph recompilations",
+          "Zipfian power-law sampler faithfully models hot-key traffic skew"
+        ],
+        code: "src/sparsescale/data/pipeline.py\nsrc/sparsescale/data/synthetic.py"
+      },
+      runtime: {
+        badge: "TORCHTPU 0.3.0",
+        title: "Native PyTorch-on-TPU Backend",
+        desc: "Registers torch.device('tpu') via PrivateUse1 + libtpu 0.0.54 PJRT without PyTorch/XLA mark_step() boilerplate. Exposes programmatic EagerMode switching and torch.compile(backend='tpu').",
+        bullets: [
+          "Uses torch.accelerator.is_available() / device_count() / synchronize()",
+          "Programmatic torch.tpu.set_eager_mode(DEFER_AND_FUSE | DEFER_NEVER)",
+          "98.7%–99.0% OpenXLA compilation cache hit rate verified live"
+        ],
+        code: "src/sparsescale/engine/runtime.py"
+      },
+      xprof: {
+        badge: "PROFILING & DIAGNOSTICS",
+        title: "XProf XPlane + PyTorch Profiler",
+        desc: "Captures hardware TPU XPlane traces (.xplane.pb) via ProfilerActivity.PrivateUse1 alongside host CPU Kineto traces strictly after warmup steps.",
+        bullets: [
+          "Verified 3–4 XSpace hardware planes written per capture window",
+          "Automated bottleneck diagnostics & Matplotlib report generation",
+          "Inspect directly via TensorBoard Utilization Viewer & Trace Viewer"
+        ],
+        code: "src/sparsescale/profiling/xprof_hooks.py\nsrc/sparsescale/profiling/report_gen.py"
+      },
+      sparsecore: {
+        badge: "SPARSE ACCELERATION",
+        title: "2× TPU v6e SparseCores",
+        desc: "Application-specific dataflow co-processors (16 SIMD vector tiles per SparseCore, SIMD width 8) built to execute irregular high-cardinality embedding gathers/scatters and fused AdaGrad/SGD updates.",
+        bullets: [
+          "Unified factory supports SparseCoreFusedEBC, TorchRec EBC, and tpu_gather",
+          "tpu_gather (nn.Embedding + sum) works around TorchTPU 0.3.0 e0102 backward bug",
+          "Decouples memory-bound lookups from dense TensorCore matmuls"
+        ],
+        code: "src/sparsescale/models/embeddings.py"
+      },
+      tensorcore: {
+        badge: "DENSE COMPUTE",
+        title: "TPU TensorCore (2× 256×256 MXUs)",
+        desc: "Delivers 918 TFLOPs BF16 dense matrix compute for Bottom MLP, Pairwise Dot-Product or Low-Rank DCNv2 CrossNet interaction, and Top MLP CTR head.",
+        bullets: [
+          "BF16 autocast for dense layers + FP32 BCEWithLogitsLoss for CTR stability",
+          "CPU vs TPU parity verified: 0.000049 (FP32) / 0.000282 (BF16) max logit diff",
+          "DCNv2 increases dense arithmetic intensity for balanced MXU utilization"
+        ],
+        code: "src/sparsescale/models/dlrm.py\nsrc/sparsescale/models/dcnv2.py"
+      },
+      ici: {
+        badge: "INTER-CHIP INTERCONNECT",
+        title: "800 GB/s Bidirectional 2D Torus ICI",
+        desc: "Connects multi-chip v6e-4 and v6e-8 topologies directly without host networking bottlenecks for All-to-All sharded embedding exchange and All-Reduce dense gradients.",
+        bullets: [
+          "Model-parallel sparse tables + Data-parallel dense MLPs",
+          "TorchRec DistributedModelParallel + EmbeddingShardingPlanner",
+          "Offline sharding planner validates HBM fit before provisioning"
+        ],
+        code: "src/sparsescale/engine/sharding.py\nscripts/plan_sharding.py"
+      },
+      hbm: {
+        badge: "MEMORY SUBSYSTEM",
+        title: "32 GB HBM @ 1.64 TB/s per Chip",
+        desc: "High-bandwidth memory shared by SparseCores and TensorCores, holding sharded embedding tables, optimizer states, BF16 activations, and OpenXLA buffers.",
+        bullets: [
+          "2× capacity & 2× bandwidth over TPU v5e (16 GiB @ 819 GB/s)",
+          "Sharding planner enforces <= 75% HBM ceiling for activation headroom"
+        ],
+        code: "configs/dlrm_scale_v6e4.yaml"
+      }
+    };
+
+    function showBlock(id) {
+      document.querySelectorAll(".box").forEach(b => b.classList.toggle("selected", b.dataset.id === id));
+      const d = BLOCKS[id];
+      document.getElementById("dpBadge").textContent = d.badge;
+      document.getElementById("dpTitle").textContent = d.title;
+      document.getElementById("dpDesc").textContent = d.desc;
+      document.getElementById("dpList").innerHTML = d.bullets.map(x => `<li>${x}</li>`).join("");
+      document.getElementById("dpCode").textContent = d.code;
+    }
+
+    document.querySelectorAll(".box").forEach(b => {
+      b.addEventListener("click", () => showBlock(b.dataset.id));
+    });
+
+    document.querySelectorAll("#modePills .btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#modePills .btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const m = MODES[btn.dataset.mode];
+        document.getElementById("kpiThroughput").textContent = m.throughput;
+        document.getElementById("kpiLatency").textContent = m.latency;
+        document.getElementById("kpiSpeedup").textContent = m.speedup;
+        document.getElementById("kpiStall").textContent = m.stall;
+        document.getElementById("kpiCache").textContent = m.cache;
+        document.querySelectorAll(".wire").forEach(w => { w.style.animationDuration = m.animSpeed; });
+      });
+    });
+
+    // Multi-Chip Sharding Visualizer (exact measured numbers from scripts/plan_sharding.py)
+    const SHARDS = {
+      table_wise: {
+        summary: "Table-Wise LPT Packing: 1.341× load imbalance — Chip 0 carries 9.54 GB while Chip 3 carries 6.12 GB (prone to hot-key skew).",
+        chips: [9.5367, 6.6757, 6.1178, 6.1172],
+        color: "#fb923c"
+      },
+      row_wise: {
+        summary: "Row-Wise Sharding: Perfect 1.000× HBM balance (7.11 GB/chip), distributes Zipfian hot keys evenly across all 8 SparseCores.",
+        chips: [7.1119, 7.1119, 7.1119, 7.1119],
+        color: "#38bdf8"
+      },
+      table_row_wise: {
+        summary: "Table-Row-Wise (Recommended): 1.000× HBM balance (7.11 GB max/chip) — large tables row-sharded across all chips, small tables table-packed to minimize ICI traffic.",
+        chips: [7.1144, 7.1144, 7.1096, 7.1090],
+        color: "#34d399"
+      }
+    };
+
+    function renderSharding(strat) {
+      const s = SHARDS[strat];
+      document.getElementById("shardSummary").textContent = s.summary;
+      const grid = document.getElementById("chipsGrid");
+      grid.innerHTML = s.chips.map((gb, i) => {
+        const pct = Math.min(100, (gb / 31.25) * 100);
+        return `
+          <div class="chip-box">
+            <div class="c-title"><span>TPU v6e Chip ${i}</span><span style="color:${s.color}">${gb.toFixed(2)} GB</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%;background:${s.color};"></div></div>
+            <div class="chip-meta"><span>2× SparseCores</span><span>${pct.toFixed(1)}% of 31.25 GiB</span></div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    document.querySelectorAll("#shardPills .btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#shardPills .btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderSharding(btn.dataset.strat);
+      });
+    });
+
+    showBlock("sparsecore");
+    renderSharding("table_row_wise");
+  </script>
+</body>
+</html>

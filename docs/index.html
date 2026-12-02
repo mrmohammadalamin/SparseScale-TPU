@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SparseScale-TPU — Google Cloud TPU v6e Showcase Portal</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --card: #0f172a;
+      --card2: #16223b;
+      --border: #243554;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --blue: #38bdf8;
+      --green: #34d399;
+      --purple: #a78bfa;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: radial-gradient(circle at 20% 0%, #15264c 0%, #070b14 58%);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 36px 20px 64px;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; }
+    .hero {
+      background: linear-gradient(135deg, rgba(16,32,64,0.92), rgba(15,23,42,0.96));
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 34px 36px;
+      margin-bottom: 24px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.45);
+    }
+    .pill {
+      display: inline-block;
+      background: rgba(56,189,248,0.16);
+      border: 1px solid rgba(56,189,248,0.45);
+      color: var(--blue);
+      font-size: 11px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase;
+      padding: 4px 12px; border-radius: 999px; margin-bottom: 14px;
+    }
+    .hero h1 { font-size: 32px; font-weight: 800; margin-bottom: 10px; }
+    .hero p { font-size: 15px; color: #cbd5e1; max-width: 820px; margin-bottom: 22px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; }
+    .cta {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 11px 18px; border-radius: 10px; font-size: 13.5px; font-weight: 700;
+      text-decoration: none; transition: all 0.2s;
+    }
+    .cta.primary {
+      background: linear-gradient(135deg, #0284c7, #6366f1); color: #fff;
+      box-shadow: 0 0 22px rgba(56,189,248,0.35);
+    }
+    .cta.secondary {
+      background: var(--card2); border: 1px solid var(--border); color: var(--text);
+    }
+    .cta:hover { transform: translateY(-2px); filter: brightness(1.1); }
+
+    .metrics {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 26px;
+    }
+    @media (max-width: 820px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
+    .m-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px;
+    }
+    .m-card .v { font-size: 26px; font-weight: 800; color: var(--blue); }
+    .m-card .l { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    .section-title { font-size: 20px; font-weight: 800; margin: 28px 0 14px; }
+
+    .cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    @media (max-width: 820px) { .cards { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 22px; text-decoration: none; color: inherit; display: block;
+      transition: all 0.2s;
+    }
+    .card:hover { border-color: var(--blue); transform: translateY(-3px); }
+    .card h3 { font-size: 17px; margin-bottom: 6px; color: #fff; }
+    .card p { font-size: 13.5px; color: var(--muted); }
+    .card .tag { font-size: 11px; font-weight: 700; color: var(--green); text-transform: uppercase; margin-bottom: 8px; display: block; }
+
+    .chart-box {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 20px; margin-top: 16px; text-align: center;
+    }
+    .chart-box img { max-width: 100%; border-radius: 10px; border: 1px solid var(--border); }
+
+    .chal-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+    @media (max-width: 900px) { .chal-grid { grid-template-columns: 1fr; } }
+    .chal {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+    }
+    .chal h4 { font-size: 14px; color: var(--rose); margin-bottom: 6px; }
+    .chal p { font-size: 12.5px; color: #cbd5e1; }
+    footer { margin-top: 40px; text-align: center; font-size: 12.5px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <span class="pill">TPU Builder Sprint · Open Track · Verified Live on TPU v6e-1</span>
+      <h1>SparseScale-TPU</h1>
+      <p>Scalable Deep Learning Recommendation Model (<strong>DLRM &amp; DLRM-DCNv2</strong>) training, optimization, and XProf profiling built natively on <strong>Google Cloud TPU v6e (Trillium)</strong> with <strong>PyTorch 2.15</strong>, <strong>TorchTPU 0.3.0</strong>, and <strong>TorchRec</strong>.</p>
+      <div class="cta-row">
+        <a class="cta primary" href="interactive_mindmap.html">🧠 Launch Interactive Animated Mindmap</a>
+        <a class="cta primary" href="architecture_diagram.html">⚡ Launch Animated Architecture Diagram</a>
+        <a class="cta secondary" href="TUTORIAL.md">📘 Step-by-Step Tutorial</a>
+        <a class="cta secondary" href="CHALLENGES_SOLVED.md">🛠️ 7 Challenges Solved</a>
+        <a class="cta secondary" href="SPRINT_SUBMISSION.md">🏆 Sprint Submission Guide</a>
+      </div>
+    </section>
+
+    <section class="metrics">
+      <div class="m-card"><div class="v">136,961/s</div><div class="l">Peak Measured TPU v6e-1 Throughput</div></div>
+      <div class="m-card"><div class="v" style="color:#34d399;">99.0%</div><div class="l">OpenXLA Compile Cache Hit Rate</div></div>
+      <div class="m-card"><div class="v" style="color:#fbbf24;">0.000049</div><div class="l">CPU vs. TPU FP32 Parity Max Diff</div></div>
+      <div class="m-card"><div class="v" style="color:#a78bfa;">0.4%</div><div class="l">Host Input Stall (Async Prefetch)</div></div>
+    </section>
+
+    <h2 class="section-title">Interactive Visualizers &amp; Documentation</h2>
+    <div class="cards">
+      <a class="card" href="interactive_mindmap.html">
+        <span class="tag">Interactive SVG + Guided Tour</span>
+        <h3>🧠 Interactive Animated Mindmap</h3>
+        <p>Pan, zoom, search, expand/collapse, and run a Guided Tour across all 8 pillars: TPU v6e Hardware Split, TorchTPU 0.3.0 modes, live benchmarks, 7 solved challenges, and multi-chip sharding.</p>
+      </a>
+      <a class="card" href="architecture_diagram.html">
+        <span class="tag">Live Mode Replay + Sharding Simulator</span>
+        <h3>⚡ Animated Cloud TPU v6e Architecture</h3>
+        <p>Watch live animated data flow across GCS, Async Prefetch, SparseCore, TensorCore MXUs, HBM, and XProf — plus toggle live execution modes and 4-chip v6e-4 HBM sharding strategies.</p>
+      </a>
+    </div>
+
+    <h2 class="section-title">Live Google Cloud TPU v6e-1 Benchmark Chart</h2>
+    <div class="chart-box">
+      <img src="assets/v6e1_benchmark_chart.png" alt="Live TPU v6e-1 Throughput and Latency Comparison" />
+    </div>
+
+    <h2 class="section-title">Key Live TPU Engineering Challenges Solved</h2>
+    <div class="chal-grid">
+      <div class="chal">
+        <h4>1. TorchTPU 0.3.0 Accelerator API</h4>
+        <p>Migrated from internal <code>torch.tpu.is_available()</code> to <code>torch.accelerator.*</code> + programmatic <code>torch.tpu.set_eager_mode()</code>, unlocking 3.1× speedup over host CPU.</p>
+      </div>
+      <div class="chal">
+        <h4>2. CUDA-Free fbgemm-gpu on TPU</h4>
+        <p>Resolved <code>libtorch_cuda.so</code> crash by installing <code>fbgemm-gpu</code> from PyTorch's CPU wheel index, enabling native TorchRec EBC execution on TPU v6e-1.</p>
+      </div>
+      <div class="chal">
+        <h4>3. OpenXLA e0102 Backward Fix</h4>
+        <p>Engineered static <code>tpu_gather</code> (<code>nn.Embedding + sum</code>) to bypass an OpenXLA shape mismatch in <code>aten._embedding_bag_backward</code> under <code>torch.compile(backend="tpu")</code>.</p>
+      </div>
+      <div class="chal">
+        <h4>4. libtcmalloc Host Preload</h4>
+        <p>Eliminated glibc ptmalloc contention warnings and held host input stall to <strong>0.4%</strong> (0.12 ms avg wait) at <code>batch_size=4096</code>.</p>
+      </div>
+      <div class="chal">
+        <h4>5. Autonomous Zero-SSH Spot Runner</h4>
+        <p>Handled Spot preemptions and port-22 blocks with a GCS <code>startup-script-url</code> job streaming live logs, JSON benchmarks, and XPlane traces directly to GCS.</p>
+      </div>
+      <div class="chal">
+        <h4>6. Zipfian Multi-Chip HBM Balance</h4>
+        <p>Built an offline sharding planner proving <code>Table-Row-Wise</code> reduces <code>v6e-4</code> HBM imbalance from <strong>1.341× → 1.000×</strong> (7.11 GB max/chip).</p>
+      </div>
+    </div>
+
+    <footer>
+      SparseScale-TPU · Verified on Google Cloud TPU v6e-1 (Trillium) · Built with PyTorch 2.15, TorchTPU 0.3.0, TorchRec &amp; XProf
+    </footer>
+  </div>
+</body>
+</html>

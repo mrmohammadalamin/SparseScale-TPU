@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SparseScale-TPU — Interactive Animated Mindmap</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #0f172a;
+      --panel-2: #162038;
+      --border: #24324f;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --blue: #38bdf8;
+      --green: #34d399;
+      --purple: #a78bfa;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --cyan: #22d3ee;
+      --indigo: #818cf8;
+      --orange: #fb923c;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: radial-gradient(circle at 50% 45%, #111c36 0%, #070b14 70%);
+      color: var(--text);
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      user-select: none;
+    }
+    header {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 58px;
+      background: rgba(10, 15, 29, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      z-index: 20;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-dot {
+      width: 12px; height: 12px; border-radius: 50%;
+      background: var(--blue);
+      box-shadow: 0 0 14px var(--blue);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.7; }
+    }
+    .brand h1 { font-size: 15px; font-weight: 700; letter-spacing: 0.3px; }
+    .brand span { font-size: 12px; color: var(--muted); font-weight: 400; margin-left: 6px; }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .controls input {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      width: 190px;
+      outline: none;
+    }
+    .controls input:focus { border-color: var(--blue); }
+    button, .nav-link {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button:hover, .nav-link:hover {
+      border-color: var(--blue);
+      background: #1d2b4a;
+      transform: translateY(-1px);
+    }
+    button.active {
+      background: linear-gradient(135deg, #0284c7, #6366f1);
+      border-color: transparent;
+      color: #fff;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.35);
+    }
+
+    #stage {
+      position: fixed;
+      inset: 58px 0 0 0;
+      cursor: grab;
+    }
+    #stage.dragging { cursor: grabbing; }
+    svg { width: 100%; height: 100%; display: block; }
+
+    .link-path {
+      fill: none;
+      stroke-width: 2.2;
+      opacity: 0.45;
+      transition: opacity 0.3s, stroke-width 0.3s;
+    }
+    .link-path.highlighted {
+      opacity: 0.95;
+      stroke-width: 3.4;
+    }
+    .flow-particle {
+      filter: drop-shadow(0 0 6px currentColor);
+    }
+
+    .node-group { cursor: pointer; transition: opacity 0.25s; }
+    .node-group.dimmed { opacity: 0.2; }
+    .node-rect {
+      rx: 12; ry: 12;
+      stroke-width: 1.8;
+      transition: all 0.25s ease;
+    }
+    .node-group:hover .node-rect {
+      filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.55));
+    }
+    .node-group.selected .node-rect {
+      stroke-width: 3;
+      filter: drop-shadow(0 0 18px rgba(56, 189, 248, 0.85));
+    }
+    .node-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      fill: #f8fafc;
+      pointer-events: none;
+    }
+    .node-sub {
+      font-size: 10px;
+      fill: #94a3b8;
+      pointer-events: none;
+    }
+    .node-badge {
+      font-size: 9.5px;
+      font-weight: 700;
+      fill: #0f172a;
+      pointer-events: none;
+    }
+
+    #inspector {
+      position: fixed;
+      top: 74px;
+      right: 18px;
+      width: 370px;
+      max-height: calc(100vh - 96px);
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      overflow-y: auto;
+      z-index: 15;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+    #inspector.hidden {
+      transform: translateX(400px);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .insp-tag {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+      color: #0b1120;
+    }
+    #inspector h2 { font-size: 18px; margin-bottom: 6px; color: #fff; }
+    #inspector p { font-size: 13px; line-height: 1.55; color: #cbd5e1; margin-bottom: 12px; }
+    .metric-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .metric-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 10px;
+    }
+    .metric-card .m-val { font-size: 15px; font-weight: 800; color: var(--blue); }
+    .metric-card .m-lbl { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+    .bullet-list { list-style: none; margin-bottom: 12px; }
+    .bullet-list li {
+      font-size: 12.5px;
+      color: #cbd5e1;
+      padding: 5px 0 5px 16px;
+      position: relative;
+      line-height: 1.45;
+    }
+    .bullet-list li::before {
+      content: "▸";
+      position: absolute; left: 0; color: var(--blue);
+    }
+    .code-box {
+      background: #060a13;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: 'Fira Code', Consolas, monospace;
+      font-size: 11px;
+      color: #7dd3fc;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      line-height: 1.45;
+    }
+    .close-btn {
+      position: absolute; top: 14px; right: 14px;
+      padding: 3px 8px; font-size: 11px;
+    }
+    .legend {
+      position: fixed;
+      bottom: 16px;
+      left: 18px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 11.5px;
+      color: var(--muted);
+      display: flex;
+      gap: 14px;
+      z-index: 12;
+    }
+    .legend strong { color: var(--text); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <h1>SparseScale-TPU <span>Interactive Animated Project Mindmap</span></h1>
+    </div>
+    <div class="controls">
+      <input id="searchInput" type="text" placeholder="Filter nodes (e.g. SparseCore)..." />
+      <button id="tourBtn">▶ Guided Tour</button>
+      <button id="expandAllBtn">Expand All</button>
+      <button id="collapseAllBtn">Collapse</button>
+      <button id="resetViewBtn">Reset View</button>
+      <a class="nav-link" href="architecture_diagram.html">Architecture →</a>
+      <a class="nav-link" href="index.html">Portal</a>
+    </div>
+  </header>
+
+  <div id="stage">
+    <svg id="mindmapSvg">
+      <defs>
+        <filter id="glow">
+          <feGaussianBlur stdDeviation="3.5" result="coloredBlur" />
+          <feMerge>
+            <feMergeNode in="coloredBlur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+      <g id="viewport">
+        <g id="linksLayer"></g>
+        <g id="particlesLayer"></g>
+        <g id="nodesLayer"></g>
+      </g>
+    </svg>
+  </div>
+
+  <aside id="inspector">
+    <button class="close-btn" id="closeInspector">✕</button>
+    <span class="insp-tag" id="inspTag">SYSTEM OVERVIEW</span>
+    <h2 id="inspTitle">SparseScale-TPU</h2>
+    <p id="inspDesc">Click any node to inspect architecture decisions, verified TPU v6e-1 benchmarks, and challenges solved. Double-click branch nodes to collapse or expand subtrees.</p>
+    <div class="metric-grid" id="inspMetrics"></div>
+    <ul class="bullet-list" id="inspBullets"></ul>
+    <div class="code-box" id="inspCode"></div>
+  </aside>
+
+  <div class="legend">
+    <span><strong>Click</strong> node → Inspect details</span>
+    <span><strong>Double-Click</strong> branch → Expand / Collapse</span>
+    <span><strong>Drag</strong> canvas → Pan</span>
+    <span><strong>Scroll</strong> → Zoom</span>
+  </div>
+
+  <script>
+    const TREE = {
+      id: "root",
+      title: "SparseScale-TPU",
+      sub: "DLRM / DCNv2 on Google Cloud TPU v6e",
+      color: "#38bdf8",
+      tag: "TPU BUILDER SPRINT · OPEN TRACK",
+      desc: "Production-grade Deep Learning Recommendation Model (DLRM & DLRM-DCNv2) training, optimization, and profiling framework built with native PyTorch + TorchTPU 0.3.0 + TorchRec + XProf on Google Cloud TPU v6e (Trillium).",
+      metrics: [
+        { val: "136,961/s", lbl: "Peak TPU v6e-1 Throughput" },
+        { val: "99.0%", lbl: "XLA Compile Cache Hit" },
+        { val: "0.000049", lbl: "FP32 Parity Max Diff" },
+        { val: "7 / 7", lbl: "Automated Pytest Pass" }
+      ],
+      bullets: [
+        "Verified live on Google Cloud TPU v6e-1 (32 GB HBM, 918 TFLOPs BF16, 2× SparseCores)",
+        "Clean hardware split: SparseCore/Gather embeddings + TensorCore BF16 MLPs",
+        "Automated execution-mode ladder, XProf XPlane capture, and multi-chip sharding planner"
+      ],
+      code: "python scripts/benchmark_suite.py --config configs/dlrm_synth_small.yaml --device tpu --modes debug eager defer_and_fuse compile --precision bf16 --profile",
+      children: [
+        {
+          id: "hw",
+          title: "TPU v6e Hardware Split",
+          sub: "TensorCore + SparseCore Co-Design",
+          color: "#34d399",
+          tag: "GOOGLE CLOUD TPU TRILLIUM",
+          desc: "Why TPU v6e (Trillium) over v5e: v5e lacks SparseCores, while each v6e chip pairs 2× 256×256 MXUs (918 TFLOPs BF16) with 2× 3rd-gen SparseCores (16 tiles each) and 32 GB HBM at 1.64 TB/s.",
+          metrics: [
+            { val: "918 TFLOPs", lbl: "BF16 Dense Peak" },
+            { val: "2× SC", lbl: "SparseCores / Chip" },
+            { val: "32 GB", lbl: "HBM @ 1.64 TB/s" },
+            { val: "800 GB/s", lbl: "ICI Inter-Chip Link" }
+          ],
+          bullets: [
+            "Verified via torch.tpu.get_device_properties() on live europe-west4-a v6e-1 VM",
+            "TensorCores run Bottom MLP, Feature Interaction, and Top MLP in BF16",
+            "SparseCores offload irregular high-cardinality embedding lookups & fused updates"
+          ],
+          code: "props = torch.tpu.get_device_properties()\n# TPU v6e | hbm=32GB | bf16=918 TFLOPs | sparse_cores=2 | simd=8",
+          children: [
+            {
+              id: "hw_sc",
+              title: "SparseCore Offload",
+              sub: "Irregular Gather & Fused AdaGrad",
+              color: "#34d399",
+              tag: "SPARSE ACCELERATION",
+              desc: "Dedicated dataflow processor with 16 SIMD subcores per SparseCore to prevent irregular embedding memory accesses from stalling dense TensorCore MXUs.",
+              metrics: [{ val: "2× SC", lbl: "Per v6e Chip" }, { val: "SIMD 8", lbl: "Verified Vector Width" }],
+              bullets: [
+                "Supports SparseCoreFusedEmbeddingBagCollection & torch.tpu.ops.sparse_dense_matmul",
+                "Eliminates host-CPU embedding bottleneck via on-chip HBM scatter/gather"
+              ],
+              code: "src/sparsescale/models/embeddings.py -> build_embedding_collection(backend='sparsecore')"
+            },
+            {
+              id: "hw_tc",
+              title: "TensorCore 256×256 MXU",
+              sub: "BF16 Dense MLPs & DCNv2",
+              color: "#34d399",
+              tag: "DENSE COMPUTE",
+              desc: "Aligns embedding dimensions (64/128) and global batch sizes (1024/4096/16384) to multiples of 128/256 to saturate v6e systolic arrays in BF16 while keeping BCE loss in FP32.",
+              metrics: [{ val: "256×256", lbl: "Systolic Array Grid" }, { val: "BF16/FP32", lbl: "Mixed Precision" }],
+              bullets: [
+                "torch.amp.autocast('tpu', dtype=torch.bfloat16) for forward dense passes",
+                "FP32 master weights & FP32 BCEWithLogitsLoss prevent CTR underflow"
+              ],
+              code: "with autocast_context(device, 'bf16'):\n    logits = model(dense, sparse)\nloss = criterion(logits.float(), labels.float())"
+            }
+          ]
+        },
+        {
+          id: "models",
+          title: "DLRM & DCNv2 Models",
+          sub: "Modular Ranking Architectures",
+          color: "#a78bfa",
+          tag: "PYTORCH + TORCHREC",
+          desc: "Supports classic Meta DLRM (pairwise dot-product interaction) and DLRM-DCNv2 (Low-Rank Deep & Cross Network) with dual dense/sparse optimizer separation.",
+          metrics: [
+            { val: "13 + 26", lbl: "Dense + Sparse Features" },
+            { val: "3 Backends", lbl: "SparseCore / EBC / TPU Gather" }
+          ],
+          bullets: [
+            "Bottom MLP transforms log1p continuous features into embedding dim D",
+            "DCNv2 CrossNet increases TensorCore arithmetic intensity & ranking quality",
+            "Separate AdamW (dense TensorCore) and AdaGrad/SGD (sparse embeddings)"
+          ],
+          code: "src/sparsescale/models/dlrm.py\nsrc/sparsescale/models/dcnv2.py\nsrc/sparsescale/models/embeddings.py",
+          children: [
+            {
+              id: "m_dlrm",
+              title: "Pairwise Dot Interaction",
+              sub: "Precomputed Upper-Triangular Static Graph",
+              color: "#a78bfa",
+              tag: "DLRM CORE",
+              desc: "Precomputes upper-triangular interaction indices as static buffers to keep OpenXLA graphs completely static across every batch.",
+              metrics: [{ val: "351+D", lbl: "Interaction Dim (26 sparse)" }, { val: "0", lbl: "Dynamic Shape Recompiles" }],
+              bullets: ["Batch matrix multiply [B, F+1, D] @ [B, D, F+1]", "Overlaps Bottom MLP with sparse embedding lookup"],
+              code: "dots = torch.bmm(combined, combined.transpose(1, 2))\nflat_triu = dots[:, self.triu_i, self.triu_j]"
+            },
+            {
+              id: "m_dcn",
+              title: "DLRM-DCNv2 CrossNet",
+              sub: "Low-Rank Factorized Cross Layers",
+              color: "#a78bfa",
+              tag: "ADVANCED EXTENSION",
+              desc: "Implements x_{l+1} = x_0 * (U_l(V_l^T x_l) + b_l) + x_l with LayerNorm to better utilize v6e's 256×256 MXUs alongside sparse lookups.",
+              metrics: [{ val: "3 Layers", lbl: "Low-Rank Cross Depth" }, { val: "Rank 256-512", lbl: "MXU-Aligned Width" }],
+              bullets: ["Boosts dense compute balance vs memory-bound classic DLRM", "Toggleable with --interaction dcnv2"],
+              code: "python scripts/train.py --config configs/dlrm_dcnv2_v6e4.yaml --interaction dcnv2"
+            }
+          ]
+        },
+        {
+          id: "torchtpu",
+          title: "TorchTPU 0.3.0 Runtime",
+          sub: "4 Execution Modes + OpenXLA Cache",
+          color: "#22d3ee",
+          tag: "NATIVE PYTORCH ON TPU",
+          desc: "First-class PrivateUse1 backend ('tpu') without legacy PyTorch/XLA mark_step() boilerplate, supporting programmatic EagerMode switching and persistent compilation caching.",
+          metrics: [
+            { val: "0.3.0", lbl: "TorchTPU Version" },
+            { val: "0.0.54", lbl: "libtpu PJRT Version" },
+            { val: "99.0%", lbl: "Compile Cache Hit Rate" },
+            { val: "4 Modes", lbl: "Debug → Eager → Fuse → Compile" }
+          ],
+          bullets: [
+            "Uses torch.accelerator.is_available() / device_count() / synchronize()",
+            "Programmatic torch.tpu.set_eager_mode(...) controls op deferral & fusion",
+            "Persistent XLA_PERSISTENT_CACHE_PATH prevents cold-start stalls"
+          ],
+          code: "torch.tpu.set_eager_mode(torch.tpu.EagerMode.DEFER_AND_FUSE)\ncompiled = torch.compile(model, backend='tpu')",
+          children: [
+            {
+              id: "tt_modes",
+              title: "Execution Mode Ladder",
+              sub: "Debug → Eager → DeferAndFuse → Compile",
+              color: "#22d3ee",
+              tag: "OPTIMIZATION PROGRESSION",
+              desc: "Systematic 4-stage execution ladder runnable from a single CLI command to quantify exact latency & throughput gains.",
+              metrics: [{ val: "1.87×", lbl: "EBC DeferAndFuse Speedup" }, { val: "3.23×", lbl: "Static TPU Peak Speedup" }],
+              bullets: [
+                "debug: DEFER_NEVER_AND_LAUNCH_BLOCKING (per-op sync parity check)",
+                "eager: DEFER_NEVER (async line-by-line PyTorch)",
+                "defer_and_fuse: DEFER_AND_FUSE (auto-batched HBM-saving fusion)",
+                "compile: torch.compile(model, backend='tpu') -> StableHLO -> OpenXLA"
+              ],
+              code: "src/sparsescale/engine/runtime.py -> configure_runtime(exec_mode=...)"
+            }
+          ]
+        },
+        {
+          id: "bench",
+          title: "Live TPU v6e-1 Results",
+          sub: "Up to 136,961 samples/s · Parity PASS",
+          color: "#fbbf24",
+          tag: "VERIFIED SILICON TELEMETRY",
+          desc: "Every number was measured live on Google Cloud TPU v6e-1 in europe-west4-a with batch_size=4096 and BF16 precision.",
+          metrics: [
+            { val: "136,961/s", lbl: "Peak Measured TPU Speed" },
+            { val: "27.18 ms", lbl: "Best Median Step Time" },
+            { val: "0.4%", lbl: "Host Input Stall Rate" },
+            { val: "0.000049", lbl: "CPU vs TPU FP32 Diff" }
+          ],
+          bullets: [
+            "TorchRec EBC: Debug 41.7k/s (85.3ms) -> Eager 70.9k/s (27.5ms) -> DeferAndFuse 78.2k/s (27.2ms)",
+            "Static PyTorch on TPU v6e-1: 134.8k–136.9k samples/s (~3.1× faster than host CPU)",
+            "Exact evaluation AUC consistency (0.5662–0.5665) & clean loss drop (0.694 -> 0.575)"
+          ],
+          code: "reports/benchmarks/v6e1_tpu_live/benchmark_report.md\nreports/benchmarks/v6e1_tpu_live/throughput_latency_comparison.png",
+          children: [
+            {
+              id: "b_parity",
+              title: "Numerical Parity Gate",
+              sub: "FP32 & BF16 Verified vs CPU Reference",
+              color: "#fbbf24",
+              tag: "CORRECTNESS GUARANTEE",
+              desc: "Proves TPU forward logits, BCE loss, and Bottom MLP gradients match CPU FP32 reference before measuring speedups.",
+              metrics: [{ val: "0.000049", lbl: "FP32 Max Logit Diff" }, { val: "0.000282", lbl: "BF16 Max Logit Diff" }],
+              bullets: ["Loss diff: 0.000001 (FP32) and 0.000005 (BF16)", "Grad diff: 0.000015 on both FP32 & BF16"],
+              code: "python scripts/verify_parity.py --device tpu --exec-mode debug --precision fp32"
+            }
+          ]
+        },
+        {
+          id: "challenges",
+          title: "7 Real Challenges Solved",
+          sub: "Live TPU v6e-1 Engineering Postmortems",
+          color: "#fb7185",
+          tag: "PRODUCTION LESSONS LEARNED",
+          desc: "Battle-tested fixes discovered while deploying and profiling on real Google Cloud TPU v6e-1 silicon — documented in full in docs/CHALLENGES_SOLVED.md.",
+          metrics: [
+            { val: "7", lbl: "Production Issues Resolved" },
+            { val: "e0102", lbl: "OpenXLA Bug Workaround" }
+          ],
+          bullets: [
+            "1. TorchTPU 0.3.0 RuntimeError on torch.tpu.is_available() -> switched to torch.accelerator API",
+            "2. TorchRec pulled CUDA fbgemm-gpu (libtorch_cuda.so) -> pinned PyTorch CPU wheel index",
+            "3. OpenXLA e0102 shape mismatch in EmbeddingBag backward -> built tpu_gather (nn.Embedding + sum)",
+            "4. Host glibc ptmalloc contention -> preloaded libtcmalloc_minimal.so.4",
+            "5. Spot TPU stockouts/preemption & port-22 blocks -> autonomous GCS startup-script runner",
+            "6. Windows backslash tar paths & CRLF -> POSIX arcname + LF normalization",
+            "7. Zipfian HBM imbalance on v6e-4 -> Table-Row-Wise sharding reduced 1.34× imbalance to 1.00×"
+          ],
+          code: "See docs/CHALLENGES_SOLVED.md for full root-cause tracebacks & fixes",
+          children: [
+            {
+              id: "c_xla",
+              title: "OpenXLA e0102 Fix",
+              sub: "tpu_gather Unlocks torch.compile",
+              color: "#fb7185",
+              tag: "COMPILER ENGINEERING",
+              desc: "Diagnosed RuntimeProgramInputMismatch (s64[4097] vs s64[4096] / s64[0]) in aten._embedding_bag_backward under torch.compile(backend='tpu') and replaced with mathematically identical nn.Embedding + sum(dim=1).",
+              metrics: [{ val: "0.000000", lbl: "Math Diff vs EmbeddingBag" }, { val: "100%", lbl: "Static XLA Lowering" }],
+              bullets: ["Preserves exact sum/mean pooling semantics", "Automatically enabled when device.type == 'tpu'"],
+              code: "gathered = nn.Embedding(V, D)(ids_2d)\npooled = gathered.sum(dim=1)"
+            },
+            {
+              id: "c_spot",
+              title: "Autonomous GCS Runner",
+              sub: "Zero-SSH Fault-Tolerant TPU Jobs",
+              color: "#fb7185",
+              tag: "CLOUD RELIABILITY",
+              desc: "Passed --metadata=startup-script-url=gs://... so TPU VMs self-bootstrap, stream live.log + STATUS.txt to GCS, and survive local firewall or WiFi SSH drops.",
+              metrics: [{ val: "0", lbl: "Manual SSH Prompts" }, { val: "60-70%", lbl: "Spot Cost Savings" }],
+              bullets: ["EXIT trap guarantees traceback upload to GCS on any failure", "Teardown scripts prevent idle TPU billing"],
+              code: "infra/run_tpu_benchmark_job.sh"
+            }
+          ]
+        },
+        {
+          id: "data",
+          title: "Anti-Starvation Data",
+          sub: "Static KJT + GCS Parquet + Prefetch",
+          color: "#818cf8",
+          tag: "INPUT PIPELINE (<0.5% STALL)",
+          desc: "Eliminates Python DataLoader bottlenecks that commonly starve TPUs by combining vectorized Zipfian generation, pre-collated Criteo Parquet shards on co-located GCS, and threaded async prefetching.",
+          metrics: [
+            { val: "0.4%", lbl: "Measured Input Stall" },
+            { val: "0.12 ms", lbl: "Avg Batch Wait Time" }
+          ],
+          bullets: [
+            "Tier 0: Vectorized bounded Pareto/Zipfian generator with learnable CTR teacher",
+            "Tier 1/2: Criteo Kaggle/1TB TSV -> Snappy Parquet shards with log1p + hex hash",
+            "PrefetchDevicePipeline double-buffers Host->TPU transfers off the critical path"
+          ],
+          code: "src/sparsescale/data/synthetic.py\nsrc/sparsescale/data/criteo_prep.py\nsrc/sparsescale/data/pipeline.py"
+        },
+        {
+          id: "sharding",
+          title: "Multi-Chip Sharding",
+          sub: "TPU v6e-4 / v6e-8 HBM Planner",
+          color: "#fb923c",
+          tag: "DISTRIBUTED SCALING",
+          desc: "Hybrid Model Parallelism (sharded embeddings over 800 GB/s ICI) + Data Parallelism (dense MLPs) with an offline capacity & load-imbalance planner.",
+          metrics: [
+            { val: "28.45 GB", lbl: "v6e-4 Table Footprint" },
+            { val: "1.000×", lbl: "TWRW Load Balance" },
+            { val: "7.11 GB", lbl: "Max HBM / Chip (of 31.25)" }
+          ],
+          bullets: [
+            "Table-Wise packing hits 1.341× imbalance (9.54 GB max chip)",
+            "Table-Row-Wise achieves 1.000× balance (7.11 GB/chip) and mitigates hot-key skew",
+            "Wraps TorchRec DistributedModelParallel + EmbeddingShardingPlanner when world_size > 1"
+          ],
+          code: "python scripts/plan_sharding.py --config configs/dlrm_scale_v6e4.yaml --chips 4 --hbm-gb 31.25"
+        },
+        {
+          id: "xprof",
+          title: "XProf & Sprint Readiness",
+          sub: "XPlane Traces + Tests + Tutorials",
+          color: "#38bdf8",
+          tag: "OBSERVABILITY & SUBMISSION",
+          desc: "Integrated programmatic TPU XProf capture (ProfilerActivity.PrivateUse1 -> .xplane.pb), automated Markdown+Matplotlib reporting, 7/7 pytest verification, and reproducible tutorial notebook.",
+          metrics: [
+            { val: "3–4 Planes", lbl: "XSpace TPU Trace Planes" },
+            { val: "7 / 7", lbl: "Pytest Passing (0 Warn)" }
+          ],
+          bullets: [
+            "Generates .xplane.pb viewable directly in TensorBoard / XProf Utilization Viewer",
+            "Automated bottleneck diagnostics flag input stalls, compile cold-starts, & unfused ops",
+            "Complete Sprint Submission guide, tutorial notebook, and GitHub Pages showcase"
+          ],
+          code: "tensorboard --logdir reports/benchmarks/v6e1_dlrm/traces --port 6006 --bind_all"
+        }
+      ]
+    };
+
+    const svg = document.getElementById("mindmapSvg");
+    const viewport = document.getElementById("viewport");
+    const linksLayer = document.getElementById("linksLayer");
+    const particlesLayer = document.getElementById("particlesLayer");
+    const nodesLayer = document.getElementById("nodesLayer");
+
+    let collapsed = new Set();
+    let selectedId = "root";
+    let searchTerm = "";
+    let transform = { x: window.innerWidth * 0.44, y: window.innerHeight * 0.52, k: 0.92 };
+    let nodePositions = new Map();
+    let activeLinks = [];
+    let tourTimer = null;
+    let tourIdx = 0;
+
+    function applyTransform() {
+      viewport.setAttribute("transform", `translate(${transform.x}, ${transform.y}) scale(${transform.k})`);
+    }
+
+    function layoutTree() {
+      nodePositions.clear();
+      activeLinks = [];
+      nodePositions.set(TREE.id, { node: TREE, x: 0, y: 0, depth: 0, angle: 0 });
+
+      const branches = TREE.children || [];
+      const r1 = 290;
+      const r2 = 525;
+      branches.forEach((b, i) => {
+        const angle = (i / branches.length) * Math.PI * 2 - Math.PI / 2;
+        const bx = Math.cos(angle) * r1;
+        const by = Math.sin(angle) * r1;
+        nodePositions.set(b.id, { node: b, x: bx, y: by, depth: 1, angle });
+        activeLinks.push({ from: TREE.id, to: b.id, color: b.color });
+
+        if (b.children && !collapsed.has(b.id)) {
+          const spread = 0.28;
+          const n = b.children.length;
+          b.children.forEach((c, j) => {
+            const offset = n === 1 ? 0 : (j - (n - 1) / 2) * spread;
+            const ca = angle + offset;
+            const cx = Math.cos(ca) * r2;
+            const cy = Math.sin(ca) * r2;
+            nodePositions.set(c.id, { node: c, x: cx, y: cy, depth: 2, angle: ca });
+            activeLinks.push({ from: b.id, to: c.id, color: b.color });
+          });
+        }
+      });
+    }
+
+    function matchesSearch(node) {
+      if (!searchTerm) return true;
+      const hay = `${node.title} ${node.sub} ${node.desc} ${(node.bullets || []).join(" ")}`.toLowerCase();
+      return hay.includes(searchTerm);
+    }
+
+    function render() {
+      layoutTree();
+      linksLayer.innerHTML = "";
+      particlesLayer.innerHTML = "";
+      nodesLayer.innerHTML = "";
+
+      activeLinks.forEach((lnk, idx) => {
+        const a = nodePositions.get(lnk.from);
+        const b = nodePositions.get(lnk.to);
+        const mx = (a.x + b.x) / 2;
+        const my = (a.y + b.y) / 2;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const cx = mx - dy * 0.12;
+        const cy = my + dx * 0.12;
+        const d = `M ${a.x} ${a.y} Q ${cx} ${cy} ${b.x} ${b.y}`;
+
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("id", `link-${idx}`);
+        path.setAttribute("d", d);
+        path.setAttribute("stroke", lnk.color);
+        path.setAttribute("class", "link-path" + ((selectedId === lnk.from || selectedId === lnk.to) ? " highlighted" : ""));
+        linksLayer.appendChild(path);
+
+        // Animated glowing particle flowing along each link
+        const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        dot.setAttribute("r", selectedId === lnk.to ? "4.2" : "2.8");
+        dot.setAttribute("fill", lnk.color);
+        dot.setAttribute("class", "flow-particle");
+        const anim = document.createElementNS("http://www.w3.org/2000/svg", "animateMotion");
+        anim.setAttribute("dur", `${2.4 + (idx % 4) * 0.55}s`);
+        anim.setAttribute("repeatCount", "indefinite");
+        anim.setAttribute("begin", `${(idx * 0.25) % 2}s`);
+        const mpath = document.createElementNS("http://www.w3.org/2000/svg", "mpath");
+        mpath.setAttributeNS("http://www.w3.org/1999/xlink", "href", `#link-${idx}`);
+        anim.appendChild(mpath);
+        dot.appendChild(anim);
+        particlesLayer.appendChild(dot);
+      });
+
+      nodePositions.forEach(({ node, x, y, depth }) => {
+        const w = depth === 0 ? 210 : (depth === 1 ? 188 : 172);
+        const h = depth === 0 ? 64 : 52;
+        const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        const hit = matchesSearch(node);
+        g.setAttribute("transform", `translate(${x - w / 2}, ${y - h / 2})`);
+        g.setAttribute("class", `node-group ${selectedId === node.id ? "selected" : ""} ${hit ? "" : "dimmed"}`);
+
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("width", w);
+        rect.setAttribute("height", h);
+        rect.setAttribute("fill", depth === 0 ? "#0c2544" : (depth === 1 ? "#111d35" : "#0b1326"));
+        rect.setAttribute("stroke", node.color);
+        rect.setAttribute("class", "node-rect");
+        g.appendChild(rect);
+
+        const title = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        title.setAttribute("x", w / 2);
+        title.setAttribute("y", depth === 0 ? 27 : 22);
+        title.setAttribute("text-anchor", "middle");
+        title.setAttribute("class", "node-title");
+        title.textContent = node.title;
+        g.appendChild(title);
+
+        const sub = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        sub.setAttribute("x", w / 2);
+        sub.setAttribute("y", depth === 0 ? 46 : 38);
+        sub.setAttribute("text-anchor", "middle");
+        sub.setAttribute("class", "node-sub");
+        sub.textContent = node.sub;
+        g.appendChild(sub);
+
+        if (node.children && node.children.length > 0 && depth === 1) {
+          const badge = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+          badge.setAttribute("cx", w - 10);
+          badge.setAttribute("cy", 10);
+          badge.setAttribute("r", 8);
+          badge.setAttribute("fill", node.color);
+          g.appendChild(badge);
+
+          const bt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          bt.setAttribute("x", w - 10);
+          bt.setAttribute("y", 13.5);
+          bt.setAttribute("text-anchor", "middle");
+          bt.setAttribute("class", "node-badge");
+          bt.textContent = collapsed.has(node.id) ? "+" : "−";
+          g.appendChild(bt);
+        }
+
+        g.addEventListener("click", (e) => {
+          e.stopPropagation();
+          selectNode(node);
+        });
+        g.addEventListener("dblclick", (e) => {
+          e.stopPropagation();
+          if (depth === 1 && node.children && node.children.length > 0) {
+            if (collapsed.has(node.id)) collapsed.delete(node.id);
+            else collapsed.add(node.id);
+            render();
+          }
+        });
+        nodesLayer.appendChild(g);
+      });
+
+      applyTransform();
+    }
+
+    function selectNode(node) {
+      selectedId = node.id;
+      const insp = document.getElementById("inspector");
+      insp.classList.remove("hidden");
+      const tag = document.getElementById("inspTag");
+      tag.textContent = node.tag || "COMPONENT";
+      tag.style.background = node.color;
+      document.getElementById("inspTitle").textContent = node.title;
+      document.getElementById("inspDesc").textContent = node.desc || "";
+
+      const mg = document.getElementById("inspMetrics");
+      mg.innerHTML = (node.metrics || []).map(m => `
+        <div class="metric-card">
+          <div class="m-val" style="color:${node.color}">${m.val}</div>
+          <div class="m-lbl">${m.lbl}</div>
+        </div>
+      `).join("");
+
+      const bl = document.getElementById("inspBullets");
+      bl.innerHTML = (node.bullets || []).map(b => `<li>${b}</li>`).join("");
+
+      const cb = document.getElementById("inspCode");
+      cb.textContent = node.code || "";
+      cb.style.display = node.code ? "block" : "none";
+      render();
+    }
+
+    // Pan & zoom
+    const stage = document.getElementById("stage");
+    let dragging = false, startX = 0, startY = 0;
+    stage.addEventListener("mousedown", (e) => {
+      dragging = true;
+      stage.classList.add("dragging");
+      startX = e.clientX - transform.x;
+      startY = e.clientY - transform.y;
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!dragging) return;
+      transform.x = e.clientX - startX;
+      transform.y = e.clientY - startY;
+      applyTransform();
+    });
+    window.addEventListener("mouseup", () => {
+      dragging = false;
+      stage.classList.remove("dragging");
+    });
+    stage.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.08 : 0.92;
+      transform.k = Math.min(2.2, Math.max(0.45, transform.k * factor));
+      applyTransform();
+    }, { passive: false });
+
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      searchTerm = e.target.value.trim().toLowerCase();
+      render();
+    });
+    document.getElementById("expandAllBtn").addEventListener("click", () => { collapsed.clear(); render(); });
+    document.getElementById("collapseAllBtn").addEventListener("click", () => {
+      TREE.children.forEach(c => collapsed.add(c.id));
+      render();
+    });
+    document.getElementById("resetViewBtn").addEventListener("click", () => {
+      transform = { x: window.innerWidth * 0.44, y: window.innerHeight * 0.52, k: 0.92 };
+      applyTransform();
+    });
+    document.getElementById("closeInspector").addEventListener("click", () => {
+      document.getElementById("inspector").classList.add("hidden");
+    });
+
+    // Guided Tour Mode
+    const tourOrder = [TREE, ...TREE.children];
+    const tourBtn = document.getElementById("tourBtn");
+    tourBtn.addEventListener("click", () => {
+      if (tourTimer) {
+        clearInterval(tourTimer);
+        tourTimer = null;
+        tourBtn.textContent = "▶ Guided Tour";
+        tourBtn.classList.remove("active");
+        return;
+      }
+      collapsed.clear();
+      tourIdx = 0;
+      tourBtn.textContent = "⏹ Stop Tour";
+      tourBtn.classList.add("active");
+      const step = () => {
+        const target = tourOrder[tourIdx % tourOrder.length];
+        selectNode(target);
+        const pos = nodePositions.get(target.id);
+        if (pos) {
+          transform.x = window.innerWidth * 0.40 - pos.x * transform.k;
+          transform.y = window.innerHeight * 0.52 - pos.y * transform.k;
+          applyTransform();
+        }
+        tourIdx++;
+      };
+      step();
+      tourTimer = setInterval(step, 3800);
+    });
+
+    selectNode(TREE);
+  </script>
+</body>
+</html>

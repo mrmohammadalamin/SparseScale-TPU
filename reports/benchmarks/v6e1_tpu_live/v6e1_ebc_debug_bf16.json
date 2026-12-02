@@ -1,0 +1,20 @@
+{
+  "experiment_name": "v6e1_ebc_debug_bf16",
+  "device": "tpu",
+  "exec_mode": "debug",
+  "precision": "bf16",
+  "compiled": false,
+  "embedding_backend": "ebc",
+  "interaction_type": "dot",
+  "batch_size": 4096,
+  "performance": {
+    "steady_median_step_ms": 85.338,
+    "steady_p99_step_ms": 0.0,
+    "throughput_samples_per_sec": 41735.95,
+    "input_stall_pct": 0.0
+  },
+  "eval_metrics": {
+    "roc_auc": 0.56649,
+    "bce_logloss": 0.0
+  }
+}

@@ -1,0 +1,58 @@
+# Rapid smoke test, CPU-vs-TPU parity check, and debug-mode configuration
+experiment_name: dlrm_synth_small
+seed: 42
+
+data:
+  dataset: synthetic
+  num_dense_features: 13
+  num_sparse_features: 26
+  table_sizes: [
+    1024, 512, 4096, 2048, 256, 64, 1024, 512, 32, 2048,
+    1024, 4096, 1024, 64, 2048, 4096, 32, 1024, 512, 32,
+    4096, 64, 32, 2048, 128, 1024
+  ]
+  pooling_factor: 1
+  zipf_alpha: 1.05
+  batch_size: 256
+  num_train_steps: 50
+  num_eval_steps: 10
+  num_workers: 0
+  prefetch_factor: 2
+  static_shapes: true
+
+model:
+  arch: dlrm
+  embedding_dim: 64
+  embedding_backend: auto
+  bottom_mlp_dims: [256, 128, 64]
+  top_mlp_dims: [256, 128, 1]
+  interaction_type: dot
+  sparsecore:
+    max_ids_per_partition: 256
+    max_unique_ids_per_partition: 256
+    fused_optimizer: adagrad
+    sparse_lr: 0.05
+
+runtime:
+  device: auto
+  exec_mode: eager
+  precision: bf16
+  compile_cache_dir: ./compile_cache
+  sharding_strategy: none
+
+training:
+  dense_optimizer: adamw
+  dense_lr: 0.001
+  weight_decay: 0.0
+  grad_clip_norm: 1.0
+  log_every: 10
+  eval_every: 25
+  checkpoint_dir: ./checkpoints/dlrm_synth_small
+
+profiling:
+  enabled: false
+  trace_dir: ./xprof_logs/dlrm_synth_small
+  warmup_steps: 5
+  active_steps: 5
+  use_xprof: true
+  use_pytorch_profiler: true

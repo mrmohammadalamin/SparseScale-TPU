@@ -1,0 +1,60 @@
+# Multi-chip TPU v6e-4 (Trillium, 4x 32GB HBM, 8 SparseCores) scaled DLRM benchmark
+experiment_name: dlrm_scale_v6e4
+seed: 42
+
+data:
+  dataset: synthetic
+  num_dense_features: 13
+  num_sparse_features: 26
+  # Large-scale embedding workload (~45M total rows x 128 dim x 4B ~ 23 GB weights + optimizer state)
+  table_sizes: [
+    50000, 10000, 5000000, 5000000, 10000, 1000, 200000, 50000, 100, 1000000,
+    100000, 5000000, 50000, 1000, 200000, 5000000, 100, 100000, 50000, 100,
+    5000000, 1000, 1000, 2000000, 5000, 1000000
+  ]
+  pooling_factor: 4
+  zipf_alpha: 1.10
+  # 4096 per chip x 4 chips = 16384 global batch (aligned to 256x256 MXUs)
+  batch_size: 16384
+  num_train_steps: 500
+  num_eval_steps: 40
+  num_workers: 4
+  prefetch_factor: 4
+  static_shapes: true
+
+model:
+  arch: dlrm
+  embedding_dim: 128
+  embedding_backend: sparsecore
+  bottom_mlp_dims: [512, 256, 128]
+  top_mlp_dims: [1024, 1024, 512, 256, 1]
+  interaction_type: dot
+  sparsecore:
+    max_ids_per_partition: 1024
+    max_unique_ids_per_partition: 1024
+    fused_optimizer: adagrad
+    sparse_lr: 0.05
+
+runtime:
+  device: tpu
+  exec_mode: compile
+  precision: bf16
+  compile_cache_dir: ./compile_cache
+  sharding_strategy: table_row_wise
+
+training:
+  dense_optimizer: adamw
+  dense_lr: 0.001
+  weight_decay: 0.0001
+  grad_clip_norm: 1.0
+  log_every: 25
+  eval_every: 100
+  checkpoint_dir: ./checkpoints/dlrm_scale_v6e4
+
+profiling:
+  enabled: true
+  trace_dir: ./xprof_logs/dlrm_scale_v6e4
+  warmup_steps: 20
+  active_steps: 10
+  use_xprof: true
+  use_pytorch_profiler: true

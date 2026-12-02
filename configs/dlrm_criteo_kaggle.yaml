@@ -1,0 +1,60 @@
+# Real-world convergence & AUC benchmark on Criteo Kaggle Display Advertising (45M rows)
+experiment_name: dlrm_criteo_kaggle
+seed: 42
+
+data:
+  dataset: criteo_parquet
+  # Point to local preprocessed dir or co-located GCS path: gs://sparsescale-tpu-data-<YOUR_GCP_PROJECT_ID>/criteo_kaggle/
+  data_dir: ./data/criteo_kaggle_parquet
+  num_dense_features: 13
+  num_sparse_features: 26
+  # Standard Criteo Kaggle hashed/capped vocabulary sizes (max 1M per large table for v6e-1 HBM)
+  table_sizes: [
+    1460, 583, 1000000, 1000000, 305, 24, 12517, 633, 3, 93145,
+    5683, 1000000, 3194, 27, 14992, 1000000, 10, 5652, 2173, 4,
+    1000000, 18, 15, 286181, 105, 142572
+  ]
+  pooling_factor: 1
+  batch_size: 4096
+  num_train_steps: 2000
+  num_eval_steps: 200
+  num_workers: 4
+  prefetch_factor: 4
+  static_shapes: true
+
+model:
+  arch: dlrm
+  embedding_dim: 64
+  embedding_backend: sparsecore
+  bottom_mlp_dims: [512, 256, 64]
+  top_mlp_dims: [1024, 1024, 512, 256, 1]
+  interaction_type: dot
+  sparsecore:
+    max_ids_per_partition: 512
+    max_unique_ids_per_partition: 512
+    fused_optimizer: adagrad
+    sparse_lr: 0.05
+
+runtime:
+  device: tpu
+  exec_mode: compile
+  precision: bf16
+  compile_cache_dir: ./compile_cache
+  sharding_strategy: none
+
+training:
+  dense_optimizer: adamw
+  dense_lr: 0.001
+  weight_decay: 0.0001
+  grad_clip_norm: 1.0
+  log_every: 50
+  eval_every: 250
+  checkpoint_dir: ./checkpoints/dlrm_criteo_kaggle
+
+profiling:
+  enabled: true
+  trace_dir: ./xprof_logs/dlrm_criteo_kaggle
+  warmup_steps: 20
+  active_steps: 10
+  use_xprof: true
+  use_pytorch_profiler: true

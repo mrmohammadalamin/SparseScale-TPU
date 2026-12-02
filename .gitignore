@@ -1,0 +1,33 @@
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.venv/
+venv/
+
+# Office lock files
+.~lock.*
+~$*.docx
+
+# Local data, checkpoints, traces, and compiler caches
+/data/
+/checkpoints/
+/traces/
+*.pt.trace.json
+*.xplane.pb
+/xprof_logs/
+/compile_cache/
+*.parquet
+*.bin
+*.pt
+*.pth
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

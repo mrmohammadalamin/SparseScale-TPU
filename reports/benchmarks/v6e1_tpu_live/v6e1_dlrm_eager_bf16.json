@@ -1,0 +1,50 @@
+{
+  "experiment_name": "v6e1_dlrm_eager_bf16",
+  "device": "tpu",
+  "exec_mode": "eager",
+  "precision": "bf16",
+  "compiled": false,
+  "embedding_backend": "pytorch",
+  "interaction_type": "dot",
+  "batch_size": 4096,
+  "architecture": {
+    "interaction_type": "dot",
+    "embedding_backend": "pytorch",
+    "uses_fused_sparse_optimizer": false,
+    "num_tables": 26,
+    "total_embedding_rows": 32960,
+    "embedding_dim": 64,
+    "embedding_fp32_gb": 0.0079,
+    "dense_param_count": 184257,
+    "sparse_param_count": 2109440
+  },
+  "performance": {
+    "total_steps": 60.0,
+    "first_step_ms": 2230.205,
+    "steady_mean_step_ms": 30.39,
+    "steady_median_step_ms": 30.218,
+    "steady_p95_step_ms": 31.954,
+    "steady_p99_step_ms": 32.184,
+    "throughput_samples_per_sec": 134779.89,
+    "avg_input_wait_ms": 0.131,
+    "input_stall_pct": 0.43,
+    "initial_loss": 0.69417,
+    "final_loss": 0.5751
+  },
+  "eval_metrics": {
+    "roc_auc": 0.56617,
+    "bce_logloss": 0.79085,
+    "calibration": 0.82631,
+    "eval_samples": 40960.0
+  },
+  "sharding_plan": {
+    "strategy": "none",
+    "num_chips": 1,
+    "total_embedding_gb": 0.0157,
+    "max_chip_memory_gb": 0.0157,
+    "load_imbalance_ratio": 1.0,
+    "fits_in_hbm": true
+  },
+  "checkpoint_path": null,
+  "trace_dir": "./xprof_logs/dlrm_synth_small"
+}
